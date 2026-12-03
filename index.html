@@ -176,6 +176,13 @@ html{scroll-padding-top:64px}
 .frest{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.frest b{font:800 44px/1 Archivo,sans-serif;color:var(--org);font-variant-numeric:tabular-nums}
 .fnav{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}.fnav button{min-height:54px;font-size:17px}
 body.noscroll{overflow:hidden}
+.mini{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:190;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 6px;border-radius:999px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.28);touch-action:none;user-select:none;-webkit-user-select:none}
+.mini[hidden]{display:none}.mini.done{background:var(--org);animation:mpulse 1s ease-in-out 3}
+@keyframes mpulse{50%{transform:scale(1.06)}}
+.mring{width:40px;height:40px;transform:rotate(-90deg);flex:none}.mtrack{fill:none;stroke:color-mix(in srgb,var(--bg) 25%,transparent);stroke-width:4}.mprog{fill:none;stroke:var(--org);stroke-width:4;stroke-linecap:round;stroke-dasharray:119.4;transition:stroke-dashoffset .25s linear}.mini.done .mprog{stroke:var(--bg)}
+.mmain{all:unset;cursor:pointer;display:flex;flex-direction:column;line-height:1.05;min-width:64px;max-width:150px}.mlab{font-size:11px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtime{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.mb{all:unset;cursor:pointer;min-width:34px;height:34px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--bg) 14%,transparent)}.mb:focus-visible,.mmain:focus-visible{outline:2px solid var(--org);outline-offset:2px}.mb[hidden]{display:none}
+@media print{.mini{display:none!important}}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:200;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .printcard{display:none}
@@ -332,6 +339,7 @@ body.noscroll{overflow:hidden}
   <div class="fnav"><button id="fprev">Previous</button><button id="fnext" class="pri">Next exercise</button></div>
 </div>
 <section id="printcard" class="printcard"></section>
+<div id="mini" class="mini" hidden role="timer" aria-live="off"><svg class="mring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" class="mtrack"/><circle cx="22" cy="22" r="19" class="mprog" id="mprog"/></svg><button class="mmain" id="mopen" aria-label="Open the timer full screen"><span class="mlab" id="mlab">Rest</span><span class="mtime" id="mtime">1:30</span></button><button class="mb" id="madd" aria-label="Add 15 seconds">+15</button><button class="mb" id="mpause" aria-label="Pause">❚❚</button><button class="mb" id="mstop" aria-label="Stop timer">✕</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="three.min.js"></script>
 <script>
@@ -624,14 +632,14 @@ const cdBeeps=end=>[[end-3,.12,880],[end-2,.12,880],[end-1,.12,880],[end,.45,132
 async function updWake(){const need=!!(rtm||wr||focusOpen);try{if(need&&!wl&&navigator.wakeLock&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!need&&wl){const x=wl;wl=null;await x.release()}}catch(_){}}
 const sndLbl=()=>{$('snd').textContent=st.snd===false?'Sound off':'Sound on'};
 function restDone(){clearInterval(rtm);rtm=null;$('go').textContent='Start';$('fgo').textContent='Start rest';updWake()}
-function restTick(){const left=Math.max(0,Math.ceil((restEnd-Date.now())/1000));show(left);if(left<=0){restDone();toast('Rest over. Next set!')}}
-const stopT=()=>{restDone();if(!wr)stopAudio();show(len)};
-function startT(){restEnd=Date.now()+len*1000;clearInterval(rtm);rtm=setInterval(restTick,250);restTick();$('go').textContent='Stop';$('fgo').textContent='Stop rest';if(!wr)playPlan(len,cdBeeps(len),'Rest timer');updWake()}
+function restTick(){const left=Math.max(0,Math.ceil((restEnd-Date.now())/1000));show(left);if(left<=0){restDone();miniDone=Date.now()+4000;toast('Rest over. Next set!')}}
+const stopT=()=>{restPaused=0;restDone();if(!wr)stopAudio();show(len)};
+function startT(){restPaused=0;restLen=len;miniDone=0;restEnd=Date.now()+len*1000;clearInterval(rtm);rtm=setInterval(restTick,250);restTick();$('go').textContent='Stop';$('fgo').textContent='Stop rest';if(!wr){playPlan(len,cdBeeps(len),`Rest · back at ${new Date(restEnd).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`);mediaPos(len,0)}updWake();miniUpd()}
 $('go').onclick=()=>rtm?stopT():startT();$('fgo').onclick=()=>rtm?stopT():startT();
 $('snd').onclick=()=>{st.snd=st.snd===false;sndLbl();save();if(st.snd===false)stopAudio();else toast('Sound on: beeps play even with the screen locked')};
 show(len);
 const blockIdx=b=>st.session.items.map((it,x)=>by[it.id]&&by[it.id].c===b?x:-1).filter(x=>x>=0);
-function guidedPlan(){if(!wr||wr.paused)return;let t=Math.max(0,(wr.endAt-Date.now())/1000),beeps=cdBeeps(t),tot=t;for(let j=wr.i+1;j<wr.list.length;j++){tot+=wr.len;beeps=beeps.concat(cdBeeps(tot))}playPlan(tot,beeps,wr.b==='warm'?'Guided warm-up':'Guided cool-down')}
+function guidedPlan(){if(!wr||wr.paused)return;let t=Math.max(0,(wr.endAt-Date.now())/1000),beeps=cdBeeps(t),tot=t;for(let j=wr.i+1;j<wr.list.length;j++){tot+=wr.len;beeps=beeps.concat(cdBeeps(tot))}playPlan(tot,beeps,wr.b==='warm'?'Guided warm-up':'Guided cool-down');mediaPos(tot,0)}
 function wuShow(){const it=st.session.items[wr.list[wr.i]],e=it&&by[it.id];if(!e)return;const left=wr.paused?Math.ceil(wr.remain/1000):Math.max(0,Math.ceil((wr.endAt-Date.now())/1000));$('wut').textContent=fmt(left);if(focusOpen)$('fclock').textContent=fmt(left);$('wun').textContent=`${wr.b==='warm'?'Warm-up':'Cool-down'} ${wr.i+1} of ${wr.list.length} · ${e.n} · ${e.d}`}
 function wuEnd(msg){if(wr)clearInterval(wr.tm);wr=null;stopAudio();$('wubar').classList.remove('on');$('wugo').textContent='Start guided warm-up';$('cdgo').textContent='Start guided cool-down';if(msg){$('glabel').textContent=msg;toast(msg)}updWake()}
 function wuGo(i,keep){if(i>=wr.list.length){if(wr.b==='warm'){const nx=st.session.items.find(x=>by[x.id]&&MAIN(by[x.id]));wuEnd(nx?'Warm-up done. Next: '+by[nx.id].n:'Warm-up done.');if(nx)setCur(nx.id)}else wuEnd('Cool-down done. Tap Finish workout to log it.');return}
@@ -652,13 +660,37 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* focus mode */
 const viewerEl=document.querySelector('.viewer');
 function openFocus(){const items=st.session.items;if(!items.length){toast('Add exercises to your session first');return}fIdx=Math.max(0,items.findIndex(i=>i.id===cur));focusOpen=true;$('focus').hidden=false;$('fstage').appendChild($('stage'));document.body.classList.add('noscroll');renderFocus();updWake()}
-function closeFocus(){focusOpen=false;$('focus').hidden=true;viewerEl.insertBefore($('stage'),viewerEl.firstChild);document.body.classList.remove('noscroll');updWake()}
+function closeFocus(){focusOpen=false;setTimeout(miniUpd,0);$('focus').hidden=true;viewerEl.insertBefore($('stage'),viewerEl.firstChild);document.body.classList.remove('noscroll');updWake()}
 function renderFocus(){if(!focusOpen)return;const items=st.session.items,it=items[fIdx];if(!it||!by[it.id])return;const e=by[it.id],kk=kOf(it),u=st.unit||'kg';
  $('fpos').textContent=`${fIdx+1} of ${items.length}${wr?' · guided '+(wr.b==='warm'?'warm-up':'cool-down'):''}`;$('fname').textContent=e.n;$('fdose').textContent=e.d;$('fcue').textContent=e.cue;
  $('fdots').innerHTML=Array.from({length:kk},(_,j)=>`<button class="dot ${j<it.done?'d':''}" data-i="${fIdx}" data-j="${j}" aria-label="Set ${j+1}${j<it.done?' done':''}">${j+1}</button>`).join('');
  $('fld').innerHTML=MAIN(e)?`<input inputmode="decimal" data-li="${fIdx}" data-f="w" value="${esc(it.w??'')}" placeholder="${u}" aria-label="Weight"><input inputmode="numeric" data-li="${fIdx}" data-f="r" value="${esc(it.r??'')}" placeholder="reps" aria-label="Reps">`:'';
  $('fprev').disabled=fIdx===0;$('fnext').textContent=fIdx>=items.length-1?'Finish workout':'Next exercise';if(cur!==it.id)setCur(it.id)}
-$('focusbtn').onclick=openFocus;$('fclose').onclick=closeFocus;
+$('focusbtn').onclick=openFocus;
+/* floating timer popup: follows you around the app while a timer runs */
+let miniDone=0,restPaused=0,restLen=90;
+function miniUpd(){const m=$('mini');let lab,left,total,paused=false;
+ if(wr){const it=st.session.items[wr.list[wr.i]],e=it&&by[it.id];left=wr.paused?wr.remain/1000:Math.max(0,(wr.endAt-Date.now())/1000);total=wr.len;paused=wr.paused;lab=`${wr.b==='warm'?'Warm-up':'Cool-down'} ${wr.i+1}/${wr.list.length}${e?' · '+e.n:''}`}
+ else if(rtm||restPaused){left=restPaused?restPaused/1000:Math.max(0,(restEnd-Date.now())/1000);total=restLen;paused=!!restPaused;lab=paused?'Rest · paused':'Rest'}
+ else if(Date.now()<miniDone){m.hidden=focusOpen;m.classList.add('done');$('mlab').textContent='Rest over';$('mtime').textContent='Go!';$('mprog').style.strokeDashoffset=0;$('madd').hidden=true;$('mpause').hidden=true;return}
+ else{m.hidden=true;m.classList.remove('done');return}
+ m.classList.remove('done');m.hidden=focusOpen;$('mlab').textContent=lab;$('mtime').textContent=fmt(Math.ceil(left));
+ $('mprog').style.strokeDashoffset=(119.4*(1-Math.min(1,left/Math.max(1,total)))).toFixed(1);
+ $('madd').hidden=!!wr;$('mpause').hidden=false;$('mpause').textContent=paused?'▶':'❚❚';$('mpause').setAttribute('aria-label',paused?'Resume':'Pause')}
+setInterval(miniUpd,250);
+const drag={on:false,moved:false};
+$('mopen').onclick=()=>{if(!drag.moved)openFocus()};
+$('mstop').onclick=()=>{miniDone=0;if(wr)wuEnd();else{restPaused=0;stopT()}miniUpd()};
+$('madd').onclick=()=>{if(restPaused){restPaused+=15000;restLen+=15}else if(rtm){restEnd+=15000;restLen+=15;const l=(restEnd-Date.now())/1000;playPlan(l,cdBeeps(l),'Rest timer');mediaPos(restLen,restLen-l)}miniUpd()};
+$('mpause').onclick=()=>{if(wr){$('wupause').click()}else if(rtm){restPaused=Math.max(0,restEnd-Date.now());clearInterval(rtm);rtm=null;stopAudio();updWake()}else if(restPaused){restEnd=Date.now()+restPaused;restPaused=0;rtm=setInterval(restTick,250);const l=(restEnd-Date.now())/1000;playPlan(l,cdBeeps(l),'Rest timer');mediaPos(restLen,restLen-l);updWake()}miniUpd()};
+(()=>{const m=$('mini');try{const p=JSON.parse(localStorage.getItem('vbw-mini')||'null');if(p){m.style.left=p.x+'px';m.style.top=p.y+'px';m.style.right='auto';m.style.bottom='auto'}}catch(_){}
+ m.addEventListener('pointerdown',e=>{if(e.target.closest('.mb'))return;const r=m.getBoundingClientRect();Object.assign(drag,{on:true,moved:false,dx:e.clientX-r.left,dy:e.clientY-r.top,sx:e.clientX,sy:e.clientY})});
+ addEventListener('pointermove',e=>{if(!drag.on)return;if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6)drag.moved=true;if(!drag.moved)return;const x=Math.max(6,Math.min(innerWidth-m.offsetWidth-6,e.clientX-drag.dx)),y=Math.max(6,Math.min(innerHeight-m.offsetHeight-6,e.clientY-drag.dy));Object.assign(m.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto'})});
+ addEventListener('pointercancel',()=>{drag.on=false});addEventListener('pointerup',()=>{if(!drag.on)return;drag.on=false;if(drag.moved){try{localStorage.setItem('vbw-mini',JSON.stringify({x:parseInt(m.style.left),y:parseInt(m.style.top)}))}catch(_){}setTimeout(()=>drag.moved=false,0)}});
+ addEventListener('resize',()=>{if(m.style.left){m.style.left=Math.max(6,Math.min(parseInt(m.style.left),innerWidth-m.offsetWidth-6))+'px';m.style.top=Math.max(6,Math.min(parseInt(m.style.top),innerHeight-m.offsetHeight-6))+'px'}})})();
+/* lock screen / Control Centre: Now Playing shows the countdown with a progress bar */
+function mediaPos(dur,pos){try{if(navigator.mediaSession&&navigator.mediaSession.setPositionState)navigator.mediaSession.setPositionState({duration:Math.max(1,dur),position:Math.max(0,Math.min(dur,pos)),playbackRate:1})}catch(_){}}
+try{if('mediaSession' in navigator){const ms=navigator.mediaSession;ms.setActionHandler('pause',()=>$('mpause').click());ms.setActionHandler('play',()=>$('mpause').click());try{ms.setActionHandler('stop',()=>$('mstop').click())}catch(_){}try{ms.setActionHandler('nexttrack',()=>{if(wr)$('wuskip').click()})}catch(_){}}}catch(_){}$('fclose').onclick=closeFocus;
 $('fprev').onclick=()=>{if(fIdx>0){fIdx--;renderFocus()}};
 $('fnext').onclick=()=>{if(fIdx<st.session.items.length-1){fIdx++;renderFocus()}else{closeFocus();finishWorkout()}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusOpen)closeFocus()});
