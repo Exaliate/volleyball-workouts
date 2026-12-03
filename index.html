@@ -183,6 +183,9 @@ body.noscroll{overflow:hidden}
 .mmain{all:unset;cursor:pointer;display:flex;flex-direction:column;line-height:1.05;min-width:64px;max-width:150px}.mlab{font-size:11px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtime{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
 .mb{all:unset;cursor:pointer;min-width:34px;height:34px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--bg) 14%,transparent)}.mb:focus-visible,.mmain:focus-visible{outline:2px solid var(--org);outline-offset:2px}.mb[hidden]{display:none}
 @media print{.mini{display:none!important}}
+.totop{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:180;width:48px;height:48px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.18);opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s,transform .2s}
+.totop.on{opacity:1;transform:none;pointer-events:auto}.totop:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+body.noscroll .totop{display:none}@media print{.totop{display:none!important}}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:200;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .printcard{display:none}
@@ -340,6 +343,7 @@ body.noscroll{overflow:hidden}
 </div>
 <section id="printcard" class="printcard"></section>
 <div id="mini" class="mini" hidden role="timer" aria-live="off"><svg class="mring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" class="mtrack"/><circle cx="22" cy="22" r="19" class="mprog" id="mprog"/></svg><button class="mmain" id="mopen" aria-label="Open the timer full screen"><span class="mlab" id="mlab">Rest</span><span class="mtime" id="mtime">1:30</span></button><button class="mb" id="madd" aria-label="Add 15 seconds">+15</button><button class="mb" id="mpause" aria-label="Pause">❚❚</button><button class="mb" id="mstop" aria-label="Stop timer">✕</button></div>
+<button id="totop" class="totop" aria-label="Back to top" tabindex="-1">↑</button>
 <div class="toast" id="toast" role="status"></div>
 <script src="three.min.js"></script>
 <script>
@@ -667,6 +671,9 @@ function renderFocus(){if(!focusOpen)return;const items=st.session.items,it=item
  $('fld').innerHTML=MAIN(e)?`<input inputmode="decimal" data-li="${fIdx}" data-f="w" value="${esc(it.w??'')}" placeholder="${u}" aria-label="Weight"><input inputmode="numeric" data-li="${fIdx}" data-f="r" value="${esc(it.r??'')}" placeholder="reps" aria-label="Reps">`:'';
  $('fprev').disabled=fIdx===0;$('fnext').textContent=fIdx>=items.length-1?'Finish workout':'Next exercise';if(cur!==it.id)setCur(it.id)}
 $('focusbtn').onclick=openFocus;
+/* back-to-top button: appears once you've scrolled a screen down */
+(()=>{const b=$('totop');let on=false;const upd=()=>{const v=scrollY>innerHeight*.8;if(v!==on){on=v;b.classList.toggle('on',v);b.tabIndex=v?0:-1}};addEventListener('scroll',upd,{passive:true});upd();
+ b.onclick=()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});b.blur()}})();
 /* floating timer popup: follows you around the app while a timer runs */
 let miniDone=0,restPaused=0,restLen=90;
 function miniUpd(){const m=$('mini');let lab,left,total,paused=false;
