@@ -1,6 +1,6 @@
 # Volleyball Workout Library
 
-A home-screen iPhone app: volleyball workouts from popular Instagram reels, 3D demos of every exercise, a session tracker with rest timer, a workout generator, and a reel inbox.
+A home-screen iPhone app: volleyball workouts from popular Instagram reels, 3D demos of every exercise, a session tracker with rest timer, a workout generator, a muscle-focus planner with gym machines, and a reel inbox.
 
 **Install on iPhone:** open the site in Safari → Share → Add to Home Screen.
 
